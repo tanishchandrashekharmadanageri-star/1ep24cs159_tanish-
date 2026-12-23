@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulse: a classroom that doesn't watch you</title>
+<meta name="claude:search" content="Pulse is a clickable classroom engagement prototype. Students check in with a board code, send an anonymous understanding signal or question, and a teacher view shows the totals.">
+<style>
+:root{--ink:#17302c;--bg:#eef4f1;--card:#fff;--main:#0f5c50;--sun:#ffd166;--line:#c5d5cf}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:440px;margin:auto;padding:16px}h1{font-size:1.6rem;margin:.3em 0}
+nav{display:flex;gap:6px}nav button{flex:1}
+button,input{font:inherit;padding:12px;border-radius:8px;border:2px solid var(--main)}
+button{background:var(--card);color:var(--main);cursor:pointer;min-height:48px}
+button[aria-pressed=true],.go{background:var(--main);color:#fff}
+:focus-visible{outline:3px solid #b45309;outline-offset:2px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+.stack{display:grid;gap:10px}input{width:100%}
+.bar{height:14px;background:var(--bg);border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:var(--sun)}
+</style></head><body><main>
+<h1>Pulse</h1>
+<p>Say you're lost without saying who you are.</p>
+<nav aria-label="Views">
+<button data-v="student">Student</button><button data-v="teacher">Teacher</button><button data-v="privacy">What's kept</button></nav>
+<div id="view"></div>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const CODE='4827';
+const s={view:'student',here:false,mine:null,n:{'Got it':9,'Go slower':4,'I’m lost':2},present:23,q:['Can you repeat the second example?']};
+const $=id=>document.getElementById(id);
+const esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const say=t=>$('msg').textContent=t;
+function draw(){
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===s.view));
+ let h='';
+ if(s.view==='student'){
+  h=!s.here?`<div class="box stack"><label for="code">Enter the code on the board (demo: ${CODE})</label><input id="code" inputmode="numeric" maxlength="4"><button class="go" id="join">Mark me present</button></div>`
+  :`<div class="box stack"><strong>You’re marked present.</strong><span>How is the class going? Optional and anonymous.</span>${Object.keys(s.n).map(k=>`<button data-s="${k}" aria-pressed="${s.mine===k}">${k}</button>`).join('')}</div>
+  <div class="box stack"><label for="ask">Ask a question anonymously</label><input id="ask" maxlength="140"><button class="go" id="send">Send question</button></div>`;
+ }else if(s.view==='teacher'){
+  const total=Object.values(s.n).reduce((a,b)=>a+b,0);
+  h=`<div class="box"><strong>${s.present} present</strong><br>Board code: ${CODE}</div><div class="box"><strong>Class pulse</strong>${total<5?'<p>Shown after 5 responses, to protect identities.</p>':Object.entries(s.n).map(([k,v])=>`<p>${k}: ${Math.round(v/total*100)}%</p><div class="bar" aria-hidden="true"><i style="width:${v/total*100}%"></i></div>`).join('')}</div>
+  <div class="box"><strong>Questions</strong>${s.q.length?s.q.map((q,i)=>`<p>${esc(q)}<br><button data-done="${i}">Mark answered</button></p>`).join(''):'<p>No open questions.</p>'}</div>`;
+ }else h=`<div class="box"><strong>Kept</strong><p>Your attendance for each class.</p><strong>Not linked to your name</strong><p>Pulse taps and questions.</p><strong>Never collected</strong><p>Camera, microphone, location, screen activity, scores or rankings.</p><p>This is a demo. Data stays in this page and clears on reload.</p></div>`;
+ $('view').innerHTML=h;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;say('');
+ if(d.v)s.view=d.v;
+ else if(b.id==='join'){if($('code').value.trim()!==CODE)return say('That code doesn’t match. Check the board and try again.');s.here=true;s.present++;}
+ else if(d.s){if(s.mine)s.n[s.mine]--;s.mine=s.mine===d.s?null:d.s;if(s.mine)s.n[s.mine]++;say(s.mine?'Sent anonymously. Tap again to undo.':'Removed.');}
+ else if(b.id==='send'){const t=$('ask').value.trim();if(!t)return say('Type a question first.');s.q.push(t);say('Question sent.');}
+ else if(d.done)s.q.splice(+d.done,1);
+ draw();
+});
+draw();
+</script></body></html>
